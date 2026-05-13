@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عرض سعر / فاتورة - The Jewelry Maker</title>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;700&display=swap');
+        
+        :root {
+            --main-blue: #007bff; /* أزرق داكن نسبيًا */
+            --light-blue: #e8f5ff; /* أزرق فاتح لخلفية الجدول */
+            --header-blue: #4a90e2; /* لون عناوين الجدول */
+            --text-color: #333;
+            --light-text: #666;
+            --total-blue: #008cff; /* اللون الأزرق للشريط الإجمالي */
+        }
+
+        body {
+            font-family: 'Cairo', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f4;
+            display: flex;
+            justify-content: center;
+        }
+
+        .invoice-container {
+            width: 800px;
+            background: #fff;
+            padding: 30px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        /* ------------------ الشعار ------------------ */
+        .logo-and-title {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            position: relative; 
+        }
+
+        /* 1. الشعار الواضح في رأس الفاتورة */
+        .header-logo {
+            height: 70px; /* الارتفاع المقترح */
+            width: auto;
+            margin-bottom: 5px;
+        }
+
+        /* الشعار النصي (اسم الشركة) */
+        .logo-text {
+            font-family: 'Times New Roman', serif;
+            font-size: 36px;
+            font-style: italic;
+            font-weight: bold;
+            color: #333;
+            line-height: 1;
+            margin-top: -10px; 
+        }
+
+        /* محاكاة "THE" فوق اسم الشركة */
+        .logo-and-title::before {
+            content: "THE";
+            font-family: 'Times New Roman', serif;
+            font-size: 16px;
+            font-style: italic;
+            color: #333;
+            line-height: 1;
+            position: absolute; 
+            top: 55px; 
+            right: 5px;
+        }
+
+        /* ------------------ الرأسية ------------------ */
+        .invoice-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .invoice-title-ar {
+            font-size: 30px;
+            font-weight: bold;
+            color: var(--text-color);
+            border-bottom: 2px solid var(--text-color);
+            padding-bottom: 5px;
+            margin-top: 0;
+        }
+
+        .header-details {
+            text-align: left;
+        }
+
+        .invoice-type-en {
+            color: #7952b3; /* لون بنفسجي مطابق */
+            font-size: 20px;
+            font-weight: bold;
+            line-height: 1.2;
+            text-align: right;
+        }
+
+        .header-details p {
+            font-size: 14px;
+            color: var(--light-text);
+            margin: 5px 0 0 0;
+            text-align: right;
+        }
+
+        /* ------------------ معلومات الفاتورة ------------------ */
+        .invoice-info {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 20px;
+        }
+
+        .info-line {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .info-line label {
+            width: 150px;
+            font-weight: 600;
+        }
+
+        .info-line input {
+            border: none;
+            border-bottom: 1px solid #ccc;
+            padding: 2px 5px;
+            flex-grow: 1;
+            text-align: right;
+            font-family: inherit;
+        }
+        
+        .date-line input {
+            width: 150px;
+            flex-grow: 0;
+        }
+        
+        /* ------------------ عناصر التحكم (تحميل وملف وطباعة) ------------------ */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 10px 0;
+        }
+        
+        .controls-left {
+            display: flex;
+            gap: 15px;
+        }
+        
+        #csv-file-input {
+            padding: 5px; 
+            border: 1px solid #ccc;
+        }
+        
+        .tax-toggle {
+            display: flex;
+            align-items: center;
+        }
+        
+        .tax-toggle label {
+            margin-left: 10px;
+            font-size: 14px;
+            color: var(--light-text);
+        }
+        
+        #print-button {
+            padding: 8px 15px;
+            background-color: var(--header-blue);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            border-radius: 4px;
+        }
+
+        /* ------------------ قسم الجدول وجسم الفاتورة (مع العلامة المائية) ------------------ */
+        .invoice-body {
+            position: relative; 
+            min-height: 400px; 
+        }
+
+        /* 2. العلامة المائية (Watermark) كعنصر زائف */
+        .invoice-body::before {
+            content: "";
+            background-image: url('logo.jpeg'); /* *** مسار صورتك *** */
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: 300px 300px; 
+            opacity: 0.07; /* الشفافية: 7% */
+            
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1; /* وضعها في الخلفية */
+            pointer-events: none;
+        }
+
+        /* الجدول والإجماليات يجب أن يكونا فوق العلامة المائية */
+        .items-table, .totals-section {
+            position: relative;
+            z-index: 2; /* تأكد من أنها فوق العلامة المائية (z-index: 1) */
+        }
+
+        /* ------------------ الجدول ------------------ */
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: right;
+            margin-bottom: 0;
+        }
+
+        .items-table th {
+            background-color: var(--header-blue);
+            color: white;
+            padding: 10px;
+            font-weight: 400;
+            border: 1px solid #ccc;
+        }
+
+        .items-table td {
+            padding: 8px 10px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+            color: var(--text-color);
+        }
+        
+        .items-table tbody tr:nth-child(even) {
+            background-color: #f7f7f7;
+        }
+        
+        /* تحديد عرض الأعمدة */
+        .col-no { width: 5%; text-align: center; }
+        .col-items { width: 40%; text-align: right; }
+        .col-price, .col-quantity, .col-total { width: 18%; text-align: center; }
+        
+        /* ------------------ قسم الإجماليات ------------------ */
+        .totals-section {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .total-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            border-right: 1px solid #ccc;
+            border-left: 1px solid #ccc;
+            border-bottom: 1px solid #ccc;
+            font-size: 14px;
+        }
+        
+        .total-line span {
+            width: 25%;
+            text-align: center;
+        }
+        
+        .total-line .label-ar { text-align: right; font-weight: bold; }
+        .total-line .label-en { text-align: left; color: var(--light-text); }
+        .total-line .amount { 
+            text-align: center; 
+            font-weight: bold;
+            flex-grow: 1;
+            border: none;
+        }
+
+        .before-tax-line, .tax-line {
+            background-color: #f9f9f9;
+        }
+        
+        .grand-total-line {
+            background-color: var(--total-blue);
+            color: white;
+            font-size: 16px;
+        }
+
+        .totals-section .total-line::before {
+            content: "";
+            width: 18%; 
+            border-right: 1px solid white;
+            height: 100%;
+        }
+        
+        .before-tax-line::before, .tax-line::before {
+            border-right: 1px solid #ccc;
+        }
+
+        /* ------------------ التذييل ------------------ */
+        .invoice-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-top: 40px;
+            padding-top: 10px;
+        }
+
+        .contact-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .contact-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: var(--light-text);
+        }
+        
+        .contact-item:nth-child(1)::before {
+            content: "📞";
+            margin-left: 5px;
+        }
+        .contact-item:nth-child(2)::before {
+            content: "📍";
+            margin-left: 5px;
+        }
+
+        .signature-area {
+            text-align: center;
+        }
+
+        .signature-line {
+            width: 200px;
+            border-bottom: 1px solid var(--text-color);
+            margin-top: 10px;
+        }
+        
+        /* ------------------ CSS خاص بالطباعة ------------------ */
+        @media print {
+            body {
+                background-color: #fff;
+                padding: 0;
+            }
+            .controls {
+                display: none; /* إخفاء عناصر التحكم وزر الطباعة */
+            }
+            .invoice-container {
+                box-shadow: none; /* إزالة الظل عند الطباعة */
+            }
+            /* للتأكد من ظهور العلامة المائية عند الطباعة */
+            .invoice-body::before {
+                opacity: 0.05; /* تقليل الشفافية قليلاً للطباعة */
+                /*-webkit-print-color-adjust: exact;
+                color-adjust: exact;*/
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="invoice-container">
+        <header class="invoice-header">
+            <div class="logo-and-title">
+                <img src="logo.jpeg" alt="The Jewelry Maker Logo" class="header-logo"> 
+                <div class="logo-text">The Jewelry Maker</div>
+                <h1 class="invoice-title-ar">عرض سعر</h1>
+            </div>
+            <div class="header-details">
+                <h2 class="invoice-type-en">Requests <br> Purchasing.</h2>
+                <p>رقم السجل التجاري: <span id="commercial-reg">7049723518</span></p>
+            </div>
+        </header>
+
+        <section class="invoice-info">
+            <div class="info-line">
+                <label for="invoice-number">#00</label>
+                <input type="text" id="invoice-number" value="00" placeholder="رقم الفاتورة">
+            </div>
+            <div class="info-line client-line">
+                <label for="client-name">فاتورة إلى:</label>
+                <input type="text" id="client-name" placeholder="اسم العميل">
+            </div>
+            <div class="info-line date-line">
+                <label for="invoice-date">تاريخ:</label>
+                <input type="text" id="invoice-date" placeholder="20 / / ">
+            </div>
+        </section>
+        
+        <section class="controls">
+            <div class="controls-left">
+                <input type="file" id="csv-file-input" accept=".csv" title="تحميل ملف CSV">
+                <div class="tax-toggle">
+                    <label for="include-tax">تضمين الضريبة (15%):</label>
+                    <input type="checkbox" id="include-tax" checked>
+                </div>
+            </div>
+            <button id="print-button" onclick="window.print()">طباعة</button>
+        </section>
+
+        <main class="invoice-body">
+            <table class="items-table">
+                <thead>
+                    <tr>
+                        <th class="col-total">total</th>
+                        <th class="col-quantity">Quantity</th>
+                        <th class="col-price">price</th>
+                        <th class="col-items">Items</th>
+                        <th class="col-no">NO</th>
+                    </tr>
+                </thead>
+                <tbody id="items-table-body">
+                    <tr><td colspan="5" style="text-align: center;">قم بتحميل ملف CSV لعرض الأصناف.</td></tr>
+                </tbody>
+            </table>
+
+            <div class="totals-section">
+                <div class="total-line before-tax-line">
+                    <span class="label-ar">قبل الضريبة.</span>
+                    <span class="label-en">Before tax</span>
+                    <span class="amount" id="sub-total-amount">0.00</span>
+                </div>
+                <div class="total-line tax-line">
+                    <span class="label-ar">الضريبة.</span>
+                    <span class="label-en">tax</span>
+                    <span class="amount" id="tax-amount">0.00</span>
+                </div>
+                <div class="total-line grand-total-line">
+                    <span class="label-ar">المجموع.</span>
+                    <span class="label-en">total</span>
+                    <span class="amount" id="grand-total-amount">0.00</span>
+                </div>
+            </div>
+        </main>
+
+        <footer class="invoice-footer">
+            <div class="contact-info">
+                <div class="contact-item">
+                    <span>+966 56 2244900</span>
+                </div>
+                <div class="contact-item">
+                    <span>jeddah-an naim</span>
+                </div>
+            </div>
+            <div class="signature-area">
+                <p>التوقيع:</p>
+                <div class="signature-line"></div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+// دالة لجلب البيانات من الرابط (URL)
+const urlParams = new URLSearchParams(window.location.search);
+
+// تعبئة البيانات الأساسية تلقائياً
+document.getElementById('invoice-number').value = urlParams.get('id') || '00';
+document.getElementById('client-name').value = urlParams.get('name') || '';
+document.getElementById('invoice-date').value = urlParams.get('date') || new Date().toLocaleDateString('ar-EG');
+
+// دالة لمعالجة الأصناف (تأتي كـ نص مفصول بفاصلة)
+function loadItemsFromUrl() {
+    const itemsData = urlParams.get('items'); // سنرسل الأصناف هنا
+    if (!itemsData) return;
+
+    // تحويل النص إلى مصفوفة بيانات
+    const rows = itemsData.split('|'); 
+    itemData = rows.map(row => {
+        const cols = row.split(',');
+        return {
+            Items: cols[0],       // اسم الصنف
+            Quantity: parseFloat(cols[1]) || 0,
+            price: parseFloat(cols[2]) || 0,
+            total: (parseFloat(cols[1]) || 0) * (parseFloat(cols[2]) || 0)
+        };
+    });
+    
+    calculateTotals(itemData, document.getElementById('include-tax').checked);
+}
+
+// استدعاء الدالة عند تحميل الصفحة
+window.onload = loadItemsFromUrl;
+
+
+
+        const TAX_RATE = 0.15; 
+        const csvFileInput = document.getElementById('csv-file-input');
+        const includeTaxCheckbox = document.getElementById('include-tax');
+        const itemsTableBody = document.getElementById('items-table-body');
+        const subTotalElement = document.getElementById('sub-total-amount');
+        const taxElement = document.getElementById('tax-amount');
+        const grandTotalElement = document.getElementById('grand-total-amount');
+        const taxLine = document.querySelector('.tax-line');
+        // العناصر الجديدة التي سيتم تحديثها
+        const invoiceNumberInput = document.getElementById('invoice-number');
+        const clientNameInput = document.getElementById('client-name');
+        const invoiceDateInput = document.getElementById('invoice-date');
+        
+        let itemData = [];
+
+        // تعيين التاريخ الافتراضي
+        invoiceDateInput.value = new Date().toLocaleDateString('ar-EG');
+
+
+        // دالة لتحليل محتوى CSV
+        function parseCSV(text) {
+            const lines = text.split('\n').filter(line => line.trim() !== '');
+            if (lines.length < 2) return [];
+
+            const [header, ...dataLines] = lines;
+            
+            // محاولة اكتشاف الفاصلة (,) أو الفاصلة المنقوطة (;)
+            const separator = lines[0].includes(';') ? ';' : ','; 
+            
+            // قراءة البينات
+            const parsedData = dataLines.map((line, index) => {
+                const values = line.trim().split(separator);
+                // التأكد من وجود 8 أعمدة على الأقل كما في البيانات المرفقة
+                if (values.length >= 8) {
+                    // إزالة أي علامات اقتباس محيطة
+                    const cleanValue = (val) => val.trim().replace(/^"|"$/g, '');
+                    
+                    // تحويل السعر من "SR123.45" إلى 123.45 (استخدام سعر البيع)
+                    const sellingPriceStr = cleanValue(values[5]).replace(/[^0-9.]/g, ''); 
+                    
+                    return {
+                        // NO: index + 1, // تم استخدام هذا سابقًا
+                        NO: cleanValue(values[0]), // id
+                        Invoice_forID: cleanValue(values[1]), // تاريخ الفاتورة
+                        Items: cleanValue(values[2]), // item code
+                        Quantity: parseFloat(cleanValue(values[3])) || 0,
+                        price: parseFloat(sellingPriceStr) || 0, // selling price
+                        total: 0,
+                        CustomerName: cleanValue(values[7]) // costmer nem
+                    };
+                }
+                return null;
+            }).filter(item => item !== null && item.Quantity >= 0 && item.price >= 0);
+            
+            return parsedData;
+        }
+
+        // دالة لعرض البيانات في الجدول
+        function renderTable(data) {
+            itemsTableBody.innerHTML = '';
+            
+            // استخدام عداد لترقيم الصفوف في حالة عدم وجود قيمة في عمود NO
+            let rowCounter = 1; 
+            
+            data.forEach(item => {
+                const row = itemsTableBody.insertRow();
+                row.innerHTML = `
+                    <td class="col-total">${(item.total).toFixed(2)}</td>
+                    <td class="col-quantity">${item.Quantity}</td>
+                    <td class="col-price">${(item.price).toFixed(2)}</td>
+                    <td class="col-items">${item.Items}</td>
+                    <td class="col-no">${rowCounter++}</td>
+                `;
+            });
+            if (data.length === 0) {
+                 itemsTableBody.innerHTML = '<tr><td colspan="5" style="text-align: center;">قم بتحميل ملف CSV لعرض الأصناف.</td></tr>';
+            }
+        }
+
+        // دالة لحساب الإجماليات وتحديث بيانات الفاتورة
+        function calculateTotals(data, includeTax) {
+            let subTotal = data.reduce((sum, item) => sum + (item.Quantity * item.price), 0);
+            
+            const taxAmount = includeTax ? subTotal * TAX_RATE : 0;
+            const grandTotal = subTotal + taxAmount;
+            
+            // تحديث قيم الـ total لكل صنف قبل العرض
+            itemData = data.map(item => ({
+                ...item,
+                total: item.Quantity * item.price
+            }));
+            
+            // تحديث بيانات الفاتورة من أول سطر في CSV (إن وجد)
+            if (itemData.length > 0) {
+                const firstItem = itemData[0];
+                // تحديث رقم الفاتورة (Invoice_forID) إذا لم يقم المستخدم بتعديله يدوياً
+                if (invoiceNumberInput.value === '00' || invoiceNumberInput.value === '') {
+                    invoiceNumberInput.value = firstItem.Invoice_forID || '00';
+                }
+                
+                // تحديث اسم العميل (CustomerName) إذا لم يقم المستخدم بتعديله يدوياً
+                if (clientNameInput.value === '' || clientNameInput.value === 'اسم العميل') {
+                    clientNameInput.value = firstItem.CustomerName || '';
+                }
+                
+                // تحديث التاريخ (Invoice_forID) إذا كان الإدخال فارغًا، مع التحقق من أن القيمة ليست مجرد معرف
+                if (invoiceDateInput.value === new Date().toLocaleDateString('ar-EG') || invoiceDateInput.value === '' || invoiceDateInput.placeholder === '20 / / ') {
+                    // محاولة تنسيق التاريخ
+                    let dateValue = firstItem.Invoice_forID;
+                    if (dateValue && (dateValue.includes('/') || dateValue.includes('-'))) {
+                        invoiceDateInput.value = dateValue;
+                    }
+                }
+            }
+
+            // عرض الإجماليات وتنسيقها
+            subTotalElement.textContent = subTotal.toFixed(2);
+            taxElement.textContent = taxAmount.toFixed(2);
+            grandTotalElement.textContent = grandTotal.toFixed(2);
+            
+            // إظهار/إخفاء سطر الضريبة
+            taxLine.style.display = includeTax ? 'flex' : 'none';
+
+            // إعادة عرض الجدول بالإجماليات المحدثة
+            renderTable(itemData);
+        }
+
+        // معالج حدث تحميل الملف
+        csvFileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const csvText = e.target.result;
+                // إعادة تعيين الحقول قبل التحميل الجديد
+                invoiceNumberInput.value = '00';
+                clientNameInput.value = '';
+                invoiceDateInput.value = new Date().toLocaleDateString('ar-EG');
+                
+                itemData = parseCSV(csvText);
+                calculateTotals(itemData, includeTaxCheckbox.checked);
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+
+        // معالج حدث التبديل بين الضريبة
+        includeTaxCheckbox.addEventListener('change', () => {
+            calculateTotals(itemData, includeTaxCheckbox.checked);
+        });
+        
+        // استدعاء أولي 
+        calculateTotals(itemData, includeTaxCheckbox.checked);
+    </script>
+</body>
+</html>
