@@ -453,39 +453,7 @@
     </div>
 
     <script>
-// دالة لجلب البيانات من الرابط (URL)
-const urlParams = new URLSearchParams(window.location.search);
-
-// تعبئة البيانات الأساسية تلقائياً
-document.getElementById('invoice-number').value = urlParams.get('id') || '00';
-document.getElementById('client-name').value = urlParams.get('name') || '';
-document.getElementById('invoice-date').value = urlParams.get('date') || new Date().toLocaleDateString('ar-EG');
-
-// دالة لمعالجة الأصناف (تأتي كـ نص مفصول بفاصلة)
-function loadItemsFromUrl() {
-    const itemsData = urlParams.get('items'); // سنرسل الأصناف هنا
-    if (!itemsData) return;
-
-    // تحويل النص إلى مصفوفة بيانات
-    const rows = itemsData.split('|'); 
-    itemData = rows.map(row => {
-        const cols = row.split(',');
-        return {
-            Items: cols[0],       // اسم الصنف
-            Quantity: parseFloat(cols[1]) || 0,
-            price: parseFloat(cols[2]) || 0,
-            total: (parseFloat(cols[1]) || 0) * (parseFloat(cols[2]) || 0)
-        };
-    });
-    
-    calculateTotals(itemData, document.getElementById('include-tax').checked);
-}
-
-// استدعاء الدالة عند تحميل الصفحة
-window.onload = loadItemsFromUrl;
-
-
-
+        // --- إعدادات الثوابت والمتغيرات ---
         const TAX_RATE = 0.15; 
         const csvFileInput = document.getElementById('csv-file-input');
         const includeTaxCheckbox = document.getElementById('include-tax');
@@ -494,60 +462,48 @@ window.onload = loadItemsFromUrl;
         const taxElement = document.getElementById('tax-amount');
         const grandTotalElement = document.getElementById('grand-total-amount');
         const taxLine = document.querySelector('.tax-line');
-        // العناصر الجديدة التي سيتم تحديثها
         const invoiceNumberInput = document.getElementById('invoice-number');
         const clientNameInput = document.getElementById('client-name');
         const invoiceDateInput = document.getElementById('invoice-date');
         
         let itemData = [];
 
-        // تعيين التاريخ الافتراضي
-        invoiceDateInput.value = new Date().toLocaleDateString('ar-EG');
-
-
-        // دالة لتحليل محتوى CSV
-        function parseCSV(text) {
-            const lines = text.split('\n').filter(line => line.trim() !== '');
-            if (lines.length < 2) return [];
-
-            const [header, ...dataLines] = lines;
+        // --- 1. وظائف جلب البيانات من الرابط (URL Parameters) ---
+        function loadDataFromUrl() {
+            const urlParams = new URLSearchParams(window.location.search);
             
-            // محاولة اكتشاف الفاصلة (,) أو الفاصلة المنقوطة (;)
-            const separator = lines[0].includes(';') ? ';' : ','; 
-            
-            // قراءة البينات
-            const parsedData = dataLines.map((line, index) => {
-                const values = line.trim().split(separator);
-                // التأكد من وجود 8 أعمدة على الأقل كما في البيانات المرفقة
-                if (values.length >= 8) {
-                    // إزالة أي علامات اقتباس محيطة
-                    const cleanValue = (val) => val.trim().replace(/^"|"$/g, '');
-                    
-                    // تحويل السعر من "SR123.45" إلى 123.45 (استخدام سعر البيع)
-                    const sellingPriceStr = cleanValue(values[5]).replace(/[^0-9.]/g, ''); 
-                    
+            // جلب البيانات الأساسية من الرابط
+            const id = urlParams.get('id');
+            const name = urlParams.get('name');
+            const date = urlParams.get('date');
+            const itemsRaw = urlParams.get('items');
+
+            if (id) invoiceNumberInput.value = id;
+            if (name) clientNameInput.value = name;
+            if (date) invoiceDateInput.value = date;
+            else invoiceDateInput.value = new Date().toLocaleDateString('ar-EG');
+
+            // جلب ومعالجة الأصناف المرسلة من AppSheet
+            if (itemsRaw) {
+                const rows = itemsRaw.split('|'); 
+                itemData = rows.map(row => {
+                    const cols = row.split(',');
+                    const qty = parseFloat(cols[1]) || 0;
+                    const prc = parseFloat(cols[2]) || 0;
                     return {
-                        // NO: index + 1, // تم استخدام هذا سابقًا
-                        NO: cleanValue(values[0]), // id
-                        Invoice_forID: cleanValue(values[1]), // تاريخ الفاتورة
-                        Items: cleanValue(values[2]), // item code
-                        Quantity: parseFloat(cleanValue(values[3])) || 0,
-                        price: parseFloat(sellingPriceStr) || 0, // selling price
-                        total: 0,
-                        CustomerName: cleanValue(values[7]) // costmer nem
+                        Items: cols[0] || 'Unknown Item',
+                        Quantity: qty,
+                        price: prc,
+                        total: qty * prc
                     };
-                }
-                return null;
-            }).filter(item => item !== null && item.Quantity >= 0 && item.price >= 0);
-            
-            return parsedData;
+                });
+                calculateTotals(itemData, includeTaxCheckbox.checked);
+            }
         }
 
-        // دالة لعرض البيانات في الجدول
+        // --- 2. وظائف معالجة الحسابات والجدول ---
         function renderTable(data) {
             itemsTableBody.innerHTML = '';
-            
-            // استخدام عداد لترقيم الصفوف في حالة عدم وجود قيمة في عمود NO
             let rowCounter = 1; 
             
             data.forEach(item => {
@@ -560,85 +516,86 @@ window.onload = loadItemsFromUrl;
                     <td class="col-no">${rowCounter++}</td>
                 `;
             });
+
             if (data.length === 0) {
-                 itemsTableBody.innerHTML = '<tr><td colspan="5" style="text-align: center;">قم بتحميل ملف CSV لعرض الأصناف.</td></tr>';
+                itemsTableBody.innerHTML = '<tr><td colspan="5" style="text-align: center;">قم بتحميل ملف CSV أو فتح الفاتورة من التطبيق.</td></tr>';
             }
         }
 
-        // دالة لحساب الإجماليات وتحديث بيانات الفاتورة
         function calculateTotals(data, includeTax) {
             let subTotal = data.reduce((sum, item) => sum + (item.Quantity * item.price), 0);
-            
             const taxAmount = includeTax ? subTotal * TAX_RATE : 0;
             const grandTotal = subTotal + taxAmount;
             
-            // تحديث قيم الـ total لكل صنف قبل العرض
             itemData = data.map(item => ({
                 ...item,
                 total: item.Quantity * item.price
             }));
             
-            // تحديث بيانات الفاتورة من أول سطر في CSV (إن وجد)
-            if (itemData.length > 0) {
-                const firstItem = itemData[0];
-                // تحديث رقم الفاتورة (Invoice_forID) إذا لم يقم المستخدم بتعديله يدوياً
-                if (invoiceNumberInput.value === '00' || invoiceNumberInput.value === '') {
-                    invoiceNumberInput.value = firstItem.Invoice_forID || '00';
-                }
-                
-                // تحديث اسم العميل (CustomerName) إذا لم يقم المستخدم بتعديله يدوياً
-                if (clientNameInput.value === '' || clientNameInput.value === 'اسم العميل') {
-                    clientNameInput.value = firstItem.CustomerName || '';
-                }
-                
-                // تحديث التاريخ (Invoice_forID) إذا كان الإدخال فارغًا، مع التحقق من أن القيمة ليست مجرد معرف
-                if (invoiceDateInput.value === new Date().toLocaleDateString('ar-EG') || invoiceDateInput.value === '' || invoiceDateInput.placeholder === '20 / / ') {
-                    // محاولة تنسيق التاريخ
-                    let dateValue = firstItem.Invoice_forID;
-                    if (dateValue && (dateValue.includes('/') || dateValue.includes('-'))) {
-                        invoiceDateInput.value = dateValue;
-                    }
-                }
-            }
-
-            // عرض الإجماليات وتنسيقها
             subTotalElement.textContent = subTotal.toFixed(2);
             taxElement.textContent = taxAmount.toFixed(2);
             grandTotalElement.textContent = grandTotal.toFixed(2);
             
-            // إظهار/إخفاء سطر الضريبة
             taxLine.style.display = includeTax ? 'flex' : 'none';
-
-            // إعادة عرض الجدول بالإجماليات المحدثة
             renderTable(itemData);
         }
 
-        // معالج حدث تحميل الملف
+        // --- 3. وظائف معالجة ملفات CSV اليدوية ---
+        function parseCSV(text) {
+            const lines = text.split('\n').filter(line => line.trim() !== '');
+            if (lines.length < 2) return [];
+            const separator = lines[0].includes(';') ? ';' : ','; 
+            
+            return lines.slice(1).map(line => {
+                const values = line.trim().split(separator);
+                if (values.length >= 4) {
+                    const cleanValue = (val) => val.trim().replace(/^"|"$/g, '');
+                    const qty = parseFloat(cleanValue(values[3])) || 0;
+                    const prc = parseFloat(cleanValue(values[5]).replace(/[^0-9.]/g, '')) || 0;
+                    return {
+                        Invoice_forID: cleanValue(values[1]),
+                        Items: cleanValue(values[2]),
+                        Quantity: qty,
+                        price: prc,
+                        total: qty * prc,
+                        CustomerName: cleanValue(values[7])
+                    };
+                }
+                return null;
+            }).filter(item => item !== null);
+        }
+
+        // --- 4. مستمعي الأحداث (Event Listeners) ---
         csvFileInput.addEventListener('change', (event) => {
             const file = event.target.files[0];
             if (!file) return;
-
             const reader = new FileReader();
             reader.onload = function(e) {
-                const csvText = e.target.result;
-                // إعادة تعيين الحقول قبل التحميل الجديد
-                invoiceNumberInput.value = '00';
-                clientNameInput.value = '';
-                invoiceDateInput.value = new Date().toLocaleDateString('ar-EG');
-                
-                itemData = parseCSV(csvText);
+                itemData = parseCSV(e.target.result);
+                if (itemData.length > 0) {
+                    invoiceNumberInput.value = itemData[0].Invoice_forID || '00';
+                    clientNameInput.value = itemData[0].CustomerName || '';
+                }
                 calculateTotals(itemData, includeTaxCheckbox.checked);
             };
             reader.readAsText(file, 'UTF-8');
         });
 
-        // معالج حدث التبديل بين الضريبة
         includeTaxCheckbox.addEventListener('change', () => {
             calculateTotals(itemData, includeTaxCheckbox.checked);
         });
-        
-        // استدعاء أولي 
-        calculateTotals(itemData, includeTaxCheckbox.checked);
+
+        // --- 5. التشغيل عند تحميل الصفحة ---
+        window.onload = () => {
+            // التحقق أولاً إذا كانت هناك بيانات في الرابط (AppSheet)
+            loadDataFromUrl();
+            
+            // إذا لم توجد بيانات، ابدأ بجدول فارغ وتاريخ اليوم
+            if (itemData.length === 0) {
+                invoiceDateInput.value = new Date().toLocaleDateString('ar-EG');
+                calculateTotals([], includeTaxCheckbox.checked);
+            }
+        };
     </script>
 </body>
 </html>
